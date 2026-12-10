@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+TEMP_DIR="$(mktemp -d)"
+trap 'rm -rf -- "$TEMP_DIR"' EXIT
+mkdir "$TEMP_DIR/config" "$TEMP_DIR/data"
+export GLOBUS_TOOLS_CONFIG_DIR="$TEMP_DIR/config"
+export GLOBUS_BIN="$REPO_DIR/tests/mock-globus.sh"
+export MOCK_STATE="$TEMP_DIR/state"
+export PYTHONPATH="$REPO_DIR/tests/mock_modules${PYTHONPATH:+:$PYTHONPATH}"
+printf 'GLOBUS_ENDPOINT_ID=00000000-0000-0000-0000-000000000001\nGLOBUS_MAPPED_COLLECTION_ID=test\nGLOBUS_DATA_ROOT=%q\n' "$TEMP_DIR/data" > "$TEMP_DIR/config/config.env"
+chmod 600 "$TEMP_DIR/config/config.env"
+export MOCK_AUTH_MODE=interactive
+export GLOBUS_CLI_CLIENT_ID=inherited GLOBUS_CLI_CLIENT_SECRET=inherited
+export GLOBUS_CLIENT_ID=inherited GLOBUS_CLIENT_SECRET=inherited
+mkdir "$TEMP_DIR/data/example"
+cp "$REPO_DIR/tests/fixtures/project_metadata.yml" "$TEMP_DIR/data/example/"
+"$REPO_DIR/bin/create-collection.sh" example
+[[ "$("$REPO_DIR/bin/find_collections.sh" example)" == mock-id ]]
+"$REPO_DIR/bin/delete-collection.sh" mock-id
+[[ -z "$("$REPO_DIR/bin/find_collections.sh" example)" ]]
+printf 'GLOBUS_IDENTITY_ID=linked-identity\n' >> "$TEMP_DIR/config/config.env"
+MOCK_EXPECT_IDENTITY=linked-identity "$REPO_DIR/bin/create-collection.sh" example
+"$REPO_DIR/bin/delete-collection.sh" mock-id
+printf 'GLOBUS_IDENTITY_ID=\n' >> "$TEMP_DIR/config/config.env"
+[[ "$(MOCK_FULL_LIST=1 "$REPO_DIR/bin/find_collections.sh" example)" == later-id ]]
+if MOCK_REPEAT_MARKER=1 "$REPO_DIR/bin/find_collections.sh" example; then
+  echo 'FAIL: repeated marker was accepted' >&2
+  exit 1
+fi
+chmod 644 "$TEMP_DIR/config/config.env"
+if "$REPO_DIR/bin/find_collections.sh" example; then
+  echo 'FAIL: insecure config was accepted' >&2
+  exit 1
+fi
+chmod 600 "$TEMP_DIR/config/config.env"
+if "$REPO_DIR/tests/smoke.sh"; then
+  echo 'FAIL: smoke test ran without confirmation' >&2
+  exit 1
+fi
+make -C "$REPO_DIR" test
+[[ ! -e "$MOCK_STATE" ]]
+printf 'GLOBUS_CLI_CLIENT_ID=legacy\n' >> "$TEMP_DIR/config/config.env"
+if "$REPO_DIR/bin/find_collections.sh" example; then
+  echo 'FAIL: legacy client credentials were accepted' >&2
+  exit 1
+fi
+printf 'GLOBUS_CLI_CLIENT_ID=\n' >> "$TEMP_DIR/config/config.env"
+printf 'GLOBUS_CLIENT_ID=test-client\n' >> "$TEMP_DIR/config/config.env"
+if "$REPO_DIR/bin/find_collections.sh" example; then
+  echo 'FAIL: incomplete client credentials were accepted' >&2
+  exit 1
+fi
+printf 'GLOBUS_CLIENT_SECRET=test-secret\n' >> "$TEMP_DIR/config/config.env"
+export MOCK_AUTH_MODE=client
+"$REPO_DIR/bin/find_collections.sh" example
+echo 'Local tests passed'

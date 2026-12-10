@@ -1,0 +1,60 @@
+# Globus collection tools
+
+Manage Globus Connect Server v5 guest collections using a single configuration file. Commands print the configured endpoint and mapped collection to stderr.
+
+## Install
+
+```bash
+git clone <repo> ~/globus-tools
+cd ~/globus-tools
+make install
+```
+
+Use `module load python/<version>` for a specific interpreter. The virtual environment records its interpreter path; if that Python is removed or rebuilt, recreate the environment with `rm -rf .venv && make install`. For upgrades, change the version in [requirements.txt](requirements.txt), run `make install`, and test against the test endpoint first.
+
+## Configuration
+Create a private configuration file outside the repository (do not overwrite an existing configuration):
+
+### Test Configuration
+```bash
+mkdir -p ~/.config/globus-tools
+chmod 700 ~/.config/globus-tools
+install -m 600 config/test.env.example ~/.config/globus-tools/config.env
+```
+
+### Production Configuration
+```bash
+mkdir -p ~/.config/globus-tools
+chmod 700 ~/.config/globus-tools
+install -m 600 config/prod.env.example ~/.config/globus-tools/config.env
+```
+
+Edit the file privately and set `GLOBUS_ENDPOINT_ID`, `GLOBUS_MAPPED_COLLECTION_ID`, and `GLOBUS_DATA_ROOT`. The file is sourced as Bash, so quote values containing spaces or shell metacharacters. The absolute data root must be the local path corresponding to the mapped collection's base path. The file must be owned by the service account and have mode 600 or 400. `GLOBUS_TOOLS_CONFIG_DIR` overrides the config directory. Existing `test.env` or `prod.env` files are no longer selected; migrate the desired settings to `config.env`.
+
+For interactive authentication, omit `GLOBUS_CLIENT_ID` and `GLOBUS_CLIENT_SECRET`, then log in as the service account before running the tools:
+
+```bash
+.venv/bin/globus login
+```
+
+If the storage gateway's user credential belongs to a linked identity other than the login's primary identity, set `GLOBUS_IDENTITY_ID` in the config to that identity's UUID. Creation uses it as the guest collection owner and to select the matching user credential. Find linked identity UUIDs with `.venv/bin/globus whoami --format json`; omit the setting to use the current identity.
+
+Some endpoints require additional consent: follow the CLI's instructions to authorize the endpoint or collection when prompted. For unattended client authentication, set both `GLOBUS_CLIENT_ID` and `GLOBUS_CLIENT_SECRET` in the config file; do not run `globus login` with client credentials set in the shell. The loader translates these names to the environment variables expected by Globus CLI. Rename the old `GLOBUS_CLI_CLIENT_ID` and `GLOBUS_CLI_CLIENT_SECRET` entries in existing configuration files; nonempty legacy values are rejected. Credentials inherited from the shell are ignored by these scripts so the config controls the authentication mode.
+
+Use a separate test endpoint or mapped collection on scratch storage and a test identity or client credentials with permissions isolated from production. The logged-in identity or Globus client must have the endpoint and collection roles and any GCS user credentials required to create, list, and delete guest collections. Never commit real configuration or secrets; if a secret reaches Git history, rotate it. Config files are executable shell code, so only use trusted files.
+
+## Usage
+
+Place `project_metadata.yml` with a top-level `project_name` in the directory under the configured root. Directory arguments are single names without slashes or commas.
+
+```bash
+./bin/create-collection.sh some-dir
+./bin/find_collections.sh some-dir
+./bin/delete-collection.sh COLLECTION_ID
+```
+
+Creation tags the collection with the directory name; lookup prints matching IDs, one per line. Delete accepts an explicit collection ID and immediately deletes it: verify the ID and environment first. Deleting a mapped collection can also delete its guest collections. Lookup requests collections page by page and fails if pagination does not advance or takes more than 60 seconds.
+
+## Tests
+
+`make test-local` runs offline checks using a mock CLI. `make lint` requires ShellCheck. The live smoke test creates and deletes a collection on the configured endpoint. Before running `make test`, verify that the config points to an isolated scratch endpoint or mapped collection and data root. With interactive authentication, run `.venv/bin/globus login` as the same user first. The test creates a unique directory and removes it after cleanup; if collection cleanup cannot be confirmed, it reports and retains the directory for manual inspection.
