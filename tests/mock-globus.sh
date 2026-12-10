@@ -7,6 +7,9 @@ elif [[ "${MOCK_AUTH_MODE:-}" == client ]]; then
 fi
 case "$3" in
   create)
+    if [[ -n "${MOCK_EXPECT_PATH:-}" ]]; then
+      [[ "$6" == "$MOCK_EXPECT_PATH" ]]
+    fi
     if [[ -n "${MOCK_EXPECT_IDENTITY:-}" ]]; then
       [[ "${10:-}" == --identity-id && "${11:-}" == "$MOCK_EXPECT_IDENTITY" ]]
     else

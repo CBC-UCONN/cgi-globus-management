@@ -10,7 +10,7 @@ case "$(stat -c %a "$CONFIG_FILE")" in
 esac
 [[ "$(stat -c %u "$CONFIG_FILE")" == "$(id -u)" ]] || { echo "Refusing to use $CONFIG_FILE: file must be owned by the current user" >&2; exit 1; }
 
-unset GLOBUS_CLIENT_ID GLOBUS_CLIENT_SECRET GLOBUS_CLI_CLIENT_ID GLOBUS_CLI_CLIENT_SECRET GLOBUS_ENDPOINT_ID GLOBUS_MAPPED_COLLECTION_ID GLOBUS_DATA_ROOT GLOBUS_IDENTITY_ID
+unset GLOBUS_CLIENT_ID GLOBUS_CLIENT_SECRET GLOBUS_CLI_CLIENT_ID GLOBUS_CLI_CLIENT_SECRET GLOBUS_ENDPOINT_ID GLOBUS_MAPPED_COLLECTION_ID GLOBUS_DATA_ROOT GLOBUS_MAPPED_DATA_ROOT GLOBUS_IDENTITY_ID
 set -a
 # shellcheck disable=SC1090
 source "$CONFIG_FILE"
@@ -36,5 +36,7 @@ PYTHON="${GLOBUS_PYTHON:-$REPO_DIR/.venv/bin/python}"
 : "${GLOBUS_MAPPED_COLLECTION_ID:?missing in $CONFIG_FILE}"
 : "${GLOBUS_DATA_ROOT:?missing in $CONFIG_FILE}"
 [[ "$GLOBUS_DATA_ROOT" == /* ]] || { echo "GLOBUS_DATA_ROOT must be an absolute path" >&2; exit 1; }
+GLOBUS_MAPPED_DATA_ROOT="${GLOBUS_MAPPED_DATA_ROOT:-$GLOBUS_DATA_ROOT}"
+[[ "$GLOBUS_MAPPED_DATA_ROOT" == /* && "/${GLOBUS_MAPPED_DATA_ROOT#/}/" != *"/../"* && "/${GLOBUS_MAPPED_DATA_ROOT#/}/" != *"/./"* ]] || { echo "GLOBUS_MAPPED_DATA_ROOT must be an absolute collection path without . or .. segments" >&2; exit 1; }
 
 echo "[endpoint: $GLOBUS_ENDPOINT_ID; mapped collection: $GLOBUS_MAPPED_COLLECTION_ID]" >&2

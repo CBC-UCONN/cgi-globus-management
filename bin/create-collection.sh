@@ -32,4 +32,4 @@ OPTIONS=()
 if [[ -n "${GLOBUS_IDENTITY_ID:-}" ]]; then
     OPTIONS+=(--identity-id "$GLOBUS_IDENTITY_ID")
 fi
-"$GLOBUS" gcs collection create guest "$GLOBUS_MAPPED_COLLECTION_ID" "/$DIR_NAME" "$DISPLAY_NAME" --keywords "$DIR_NAME" "${OPTIONS[@]}"
+"$GLOBUS" gcs collection create guest "$GLOBUS_MAPPED_COLLECTION_ID" "${GLOBUS_MAPPED_DATA_ROOT%/}/$DIR_NAME" "$DISPLAY_NAME" --keywords "$DIR_NAME" "${OPTIONS[@]}"

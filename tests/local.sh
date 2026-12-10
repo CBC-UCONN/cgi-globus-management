@@ -7,6 +7,7 @@ mkdir "$TEMP_DIR/config" "$TEMP_DIR/data"
 export GLOBUS_TOOLS_CONFIG_DIR="$TEMP_DIR/config"
 export GLOBUS_BIN="$REPO_DIR/tests/mock-globus.sh"
 export MOCK_STATE="$TEMP_DIR/state"
+export MOCK_ROLE_STATE="$TEMP_DIR/role-state"
 export PYTHONPATH="$REPO_DIR/tests/mock_modules${PYTHONPATH:+:$PYTHONPATH}"
 printf 'GLOBUS_ENDPOINT_ID=00000000-0000-0000-0000-000000000001\nGLOBUS_MAPPED_COLLECTION_ID=test\nGLOBUS_DATA_ROOT=%q\n' "$TEMP_DIR/data" > "$TEMP_DIR/config/config.env"
 chmod 600 "$TEMP_DIR/config/config.env"
@@ -15,12 +16,32 @@ export GLOBUS_CLI_CLIENT_ID=inherited GLOBUS_CLI_CLIENT_SECRET=inherited
 export GLOBUS_CLIENT_ID=inherited GLOBUS_CLIENT_SECRET=inherited
 mkdir "$TEMP_DIR/data/example"
 cp "$REPO_DIR/tests/fixtures/project_metadata.yml" "$TEMP_DIR/data/example/"
-"$REPO_DIR/bin/create-collection.sh" example
+MOCK_EXPECT_PATH="$TEMP_DIR/data/example" "$REPO_DIR/bin/create-collection.sh" example
 [[ "$("$REPO_DIR/bin/find_collections.sh" example)" == mock-id ]]
+"$REPO_DIR/bin/add-collection-admin.sh" 00000000-0000-0000-0000-000000000002 person@example.test
+test -s "$MOCK_ROLE_STATE"
+if MOCK_MISSING_AUTH=1 "$REPO_DIR/bin/add-collection-admin.sh" 00000000-0000-0000-0000-000000000002 person@example.test 2> "$TEMP_DIR/auth-error"; then
+  echo 'FAIL: missing Auth login was accepted' >&2
+  exit 1
+fi
+grep -q 'globus session update --scope urn:globus:auth:scope:auth.globus.org:view_identities' "$TEMP_DIR/auth-error"
+if grep -q 'Traceback' "$TEMP_DIR/auth-error"; then
+  echo 'FAIL: missing Auth login produced a traceback' >&2
+  exit 1
+fi
 "$REPO_DIR/bin/delete-collection.sh" mock-id
 [[ -z "$("$REPO_DIR/bin/find_collections.sh" example)" ]]
+printf 'GLOBUS_MAPPED_DATA_ROOT=/home/FCAM/kcobb/\n' >> "$TEMP_DIR/config/config.env"
+MOCK_EXPECT_PATH=/home/FCAM/kcobb/example "$REPO_DIR/bin/create-collection.sh" example
+"$REPO_DIR/bin/delete-collection.sh" mock-id
+printf 'GLOBUS_MAPPED_DATA_ROOT=relative\n' >> "$TEMP_DIR/config/config.env"
+if "$REPO_DIR/bin/create-collection.sh" example; then
+  echo 'FAIL: relative mapped data root was accepted' >&2
+  exit 1
+fi
+printf 'GLOBUS_MAPPED_DATA_ROOT=/\n' >> "$TEMP_DIR/config/config.env"
 printf 'GLOBUS_IDENTITY_ID=linked-identity\n' >> "$TEMP_DIR/config/config.env"
-MOCK_EXPECT_IDENTITY=linked-identity "$REPO_DIR/bin/create-collection.sh" example
+MOCK_EXPECT_PATH=/example MOCK_EXPECT_IDENTITY=linked-identity "$REPO_DIR/bin/create-collection.sh" example
 "$REPO_DIR/bin/delete-collection.sh" mock-id
 printf 'GLOBUS_IDENTITY_ID=\n' >> "$TEMP_DIR/config/config.env"
 [[ "$(MOCK_FULL_LIST=1 "$REPO_DIR/bin/find_collections.sh" example)" == later-id ]]

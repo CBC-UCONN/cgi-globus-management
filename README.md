@@ -29,7 +29,7 @@ chmod 700 ~/.config/globus-tools
 install -m 600 config/prod.env.example ~/.config/globus-tools/config.env
 ```
 
-Edit the file privately and set `GLOBUS_ENDPOINT_ID`, `GLOBUS_MAPPED_COLLECTION_ID`, and `GLOBUS_DATA_ROOT`. The file is sourced as Bash, so quote values containing spaces or shell metacharacters. The absolute data root must be the local path corresponding to the mapped collection's base path. The file must be owned by the service account and have mode 600 or 400. `GLOBUS_TOOLS_CONFIG_DIR` overrides the config directory. Existing `test.env` or `prod.env` files are no longer selected; migrate the desired settings to `config.env`.
+Edit the file privately and set `GLOBUS_ENDPOINT_ID`, `GLOBUS_MAPPED_COLLECTION_ID`, and `GLOBUS_DATA_ROOT`. The file is sourced as Bash, so quote values containing spaces or shell metacharacters. The absolute data root is the local directory containing project directories and is also used as the path within the mapped collection. If those paths differ, set `GLOBUS_MAPPED_DATA_ROOT` to the corresponding absolute path within the mapped collection. For configurations that previously relied on the default mapped path `/`, explicitly set `GLOBUS_MAPPED_DATA_ROOT=/` to preserve that behavior. The file must be owned by the service account and have mode 600 or 400. `GLOBUS_TOOLS_CONFIG_DIR` overrides the config directory. Existing `test.env` or `prod.env` files are no longer selected; migrate the desired settings to `config.env`.
 
 For interactive authentication, omit `GLOBUS_CLIENT_ID` and `GLOBUS_CLIENT_SECRET`, then log in as the service account before running the tools:
 
@@ -51,9 +51,18 @@ Place `project_metadata.yml` with a top-level `project_name` in the directory un
 ./bin/create-collection.sh some-dir
 ./bin/find_collections.sh some-dir
 ./bin/delete-collection.sh COLLECTION_ID
+./bin/add-collection-admin.sh COLLECTION_ID person@example.org
 ```
 
 Creation tags the collection with the directory name; lookup prints matching IDs, one per line. Delete accepts an explicit collection ID and immediately deletes it: verify the ID and environment first. Deleting a mapped collection can also delete its guest collections. Lookup requests collections page by page and fails if pagination does not advance or takes more than 60 seconds.
+
+`add-collection-admin.sh` grants the supplied email/username the `administrator` role on the specified collection. It looks up the value as a Globus identity username and provisions an `unused` identity if no identity exists for it. This does not send an invitation email or register the person with an identity provider; the person must authenticate with that identity before using Globus. If their Globus username differs from their email address, pass the username that Globus recognizes. The caller needs GCS permission to manage roles on the collection and Auth consent to view/provision identities.
+
+For interactive authentication, the identity lookup requires additional consent beyond the default login. After logging in, request it using your own Globus username (not necessarily the administrator's email):
+
+```bash
+.venv/bin/globus session update --scope urn:globus:auth:scope:auth.globus.org:view_identities YOUR_GLOBUS_USERNAME
+```
 
 ## Tests
 
