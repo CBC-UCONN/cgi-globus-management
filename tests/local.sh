@@ -16,10 +16,54 @@ export GLOBUS_CLI_CLIENT_ID=inherited GLOBUS_CLI_CLIENT_SECRET=inherited
 export GLOBUS_CLIENT_ID=inherited GLOBUS_CLIENT_SECRET=inherited
 mkdir "$TEMP_DIR/data/example"
 cp "$REPO_DIR/tests/fixtures/project_metadata.yml" "$TEMP_DIR/data/example/"
-MOCK_EXPECT_PATH="$TEMP_DIR/data/example" "$REPO_DIR/bin/create-collection.sh" example
+[[ "$("$REPO_DIR/bin/globus-ls.sh")" == $'directory/\nfile.txt' ]]
+if "$REPO_DIR/bin/globus-ls.sh" unexpected; then
+  echo 'FAIL: listing accepted an argument' >&2
+  exit 1
+fi
+status=0
+MOCK_LS_FAIL=1 "$REPO_DIR/bin/globus-ls.sh" || status=$?
+[[ "$status" -eq 42 ]]
+[[ "$(MOCK_EXPECT_PATH="$TEMP_DIR/data/example" MOCK_EXPECT_NAME='Example display name' "$REPO_DIR/bin/create-collection.sh" example 'Example display name')" == mock-id ]]
+if "$REPO_DIR/bin/create-collection.sh" example; then
+  echo 'FAIL: creation accepted a missing display name' >&2
+  exit 1
+fi
+if "$REPO_DIR/bin/create-collection.sh" example ''; then
+  echo 'FAIL: creation accepted an empty display name' >&2
+  exit 1
+fi
+[[ "$("$REPO_DIR/bin/yaml-value.sh" project_name "$REPO_DIR/tests/fixtures/project_metadata.yml")" == 'Globus tools smoke test' ]]
+printf 'title: "A # title: quoted"\n' > "$TEMP_DIR/value.yml"
+[[ "$("$REPO_DIR/bin/yaml-value.sh" title "$TEMP_DIR/value.yml")" == 'A # title: quoted' ]]
+if "$REPO_DIR/bin/yaml-value.sh" missing "$TEMP_DIR/value.yml"; then
+  echo 'FAIL: YAML lookup accepted a missing key' >&2
+  exit 1
+fi
+printf 'title: [invalid\n' > "$TEMP_DIR/invalid.yml"
+if "$REPO_DIR/bin/yaml-value.sh" title "$TEMP_DIR/invalid.yml"; then
+  echo 'FAIL: YAML lookup accepted invalid YAML' >&2
+  exit 1
+fi
+if "$REPO_DIR/bin/yaml-value.sh" title "$TEMP_DIR/nonexistent.yml"; then
+  echo 'FAIL: YAML lookup accepted a missing file' >&2
+  exit 1
+fi
 [[ "$("$REPO_DIR/bin/find_collections.sh" example)" == mock-id ]]
 "$REPO_DIR/bin/add-collection-admin.sh" 00000000-0000-0000-0000-000000000002 person@example.test
 test -s "$MOCK_ROLE_STATE"
+rm -- "$MOCK_ROLE_STATE"
+if "$REPO_DIR/bin/add-collection-admin.sh" 00000000-0000-0000-0000-000000000002 person@example.test --allow-sharing 2> "$TEMP_DIR/sharing-error"; then
+  echo 'FAIL: read-only sharing was accepted' >&2
+  exit 1
+fi
+grep -q 'access managers also have read/write access' "$TEMP_DIR/sharing-error"
+test ! -e "$MOCK_ROLE_STATE"
+if MOCK_WRONG_ENDPOINT=1 "$REPO_DIR/bin/add-collection-admin.sh" 00000000-0000-0000-0000-000000000002 person@example.test 2> "$TEMP_DIR/endpoint-error"; then
+  echo 'FAIL: collection outside the configured endpoint was accepted' >&2
+  exit 1
+fi
+test ! -e "$MOCK_ROLE_STATE"
 if MOCK_MISSING_AUTH=1 "$REPO_DIR/bin/add-collection-admin.sh" 00000000-0000-0000-0000-000000000002 person@example.test 2> "$TEMP_DIR/auth-error"; then
   echo 'FAIL: missing Auth login was accepted' >&2
   exit 1
@@ -32,16 +76,16 @@ fi
 "$REPO_DIR/bin/delete-collection.sh" mock-id
 [[ -z "$("$REPO_DIR/bin/find_collections.sh" example)" ]]
 printf 'GLOBUS_MAPPED_DATA_ROOT=/home/FCAM/kcobb/\n' >> "$TEMP_DIR/config/config.env"
-MOCK_EXPECT_PATH=/home/FCAM/kcobb/example "$REPO_DIR/bin/create-collection.sh" example
+MOCK_EXPECT_PATH=/home/FCAM/kcobb/example "$REPO_DIR/bin/create-collection.sh" example 'Example display name'
 "$REPO_DIR/bin/delete-collection.sh" mock-id
 printf 'GLOBUS_MAPPED_DATA_ROOT=relative\n' >> "$TEMP_DIR/config/config.env"
-if "$REPO_DIR/bin/create-collection.sh" example; then
+if "$REPO_DIR/bin/create-collection.sh" example 'Example display name'; then
   echo 'FAIL: relative mapped data root was accepted' >&2
   exit 1
 fi
 printf 'GLOBUS_MAPPED_DATA_ROOT=/\n' >> "$TEMP_DIR/config/config.env"
 printf 'GLOBUS_IDENTITY_ID=linked-identity\n' >> "$TEMP_DIR/config/config.env"
-MOCK_EXPECT_PATH=/example MOCK_EXPECT_IDENTITY=linked-identity "$REPO_DIR/bin/create-collection.sh" example
+MOCK_EXPECT_PATH=/example MOCK_EXPECT_IDENTITY=linked-identity "$REPO_DIR/bin/create-collection.sh" example 'Example display name'
 "$REPO_DIR/bin/delete-collection.sh" mock-id
 printf 'GLOBUS_IDENTITY_ID=\n' >> "$TEMP_DIR/config/config.env"
 [[ "$(MOCK_FULL_LIST=1 "$REPO_DIR/bin/find_collections.sh" example)" == later-id ]]

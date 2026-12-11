@@ -2,7 +2,6 @@ import re
 import sys
 import uuid
 
-import globus_sdk
 from globus_sdk.scopes import AuthScopes
 
 from globus_cli.login_manager import LoginManager
@@ -16,6 +15,7 @@ def add_collection_admin(manager, endpoint_id, collection_id, email):
     if not EMAIL_RE.fullmatch(email):
         raise ValueError(f"Invalid email address: {email}")
 
+    manager.get_gcs_client(endpoint_id=endpoint_id).get_collection(collection_id)
     manager.add_requirement(AuthScopes.resource_server, [AuthScopes.view_identities])
     manager.assert_logins(AuthScopes.resource_server)
 
@@ -25,15 +25,15 @@ def add_collection_admin(manager, endpoint_id, collection_id, email):
         raise RuntimeError(f"Globus Auth did not return an identity for {email}")
     identity_id = uuid.UUID(identities[0]["id"])
 
-    gcs_client = manager.get_gcs_client(endpoint_id=endpoint_id)
-    role = gcs_client.create_role(
-        globus_sdk.GCSRoleDocument(
-            collection=collection_id,
-            principal=f"urn:globus:auth:identity:{identity_id}",
-            role="administrator",
-        )
-    )
-    return identity_id, role
+    transfer_client = manager.get_transfer_client()
+    rule = transfer_client.add_endpoint_acl_rule(collection_id, {
+        "DATA_TYPE": "access",
+        "principal_type": "identity",
+        "principal": str(identity_id),
+        "path": "/",
+        "permissions": "r",
+    })
+    return identity_id, rule
 
 
 def main():
@@ -46,7 +46,7 @@ def main():
     manager = LoginManager()
     try:
         try:
-            identity_id, role = add_collection_admin(manager, endpoint_id, collection_id, email)
+            identity_id, rule = add_collection_admin(manager, endpoint_id, collection_id, email)
         except MissingLoginError as error:
             if AuthScopes.resource_server not in error.missing_servers:
                 raise
@@ -57,9 +57,9 @@ def main():
                 f"{AuthScopes.view_identities} YOUR_GLOBUS_USERNAME\n\n"
                 "Replace YOUR_GLOBUS_USERNAME with your own Globus username."
             ) from error
-        print(f"Granted administrator role to {email} (identity {identity_id})")
-        if role.get("id"):
-            print(f"Role ID: {role['id']}")
+        print(f"Granted read access to {email} (identity {identity_id})")
+        if rule.get("access_id"):
+            print(f"Access rule ID: {rule['access_id']}")
     finally:
         manager.close()
 

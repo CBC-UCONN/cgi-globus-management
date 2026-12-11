@@ -5,17 +5,27 @@ if [[ "${MOCK_AUTH_MODE:-}" == interactive ]]; then
 elif [[ "${MOCK_AUTH_MODE:-}" == client ]]; then
   [[ "${GLOBUS_CLI_CLIENT_ID:-}" == test-client && "${GLOBUS_CLI_CLIENT_SECRET:-}" == test-secret ]]
 fi
+if [[ "${1:-}" == ls ]]; then
+  [[ $# -eq 2 && "$2" == test:/ ]]
+  [[ "${MOCK_LS_FAIL:-0}" != 1 ]] || exit 42
+  printf 'directory/\nfile.txt\n'
+  exit 0
+fi
 case "$3" in
   create)
     if [[ -n "${MOCK_EXPECT_PATH:-}" ]]; then
       [[ "$6" == "$MOCK_EXPECT_PATH" ]]
     fi
-    if [[ -n "${MOCK_EXPECT_IDENTITY:-}" ]]; then
-      [[ "${10:-}" == --identity-id && "${11:-}" == "$MOCK_EXPECT_IDENTITY" ]]
-    else
-      [[ $# -eq 9 ]]
+    if [[ -n "${MOCK_EXPECT_NAME:-}" ]]; then
+      [[ "$7" == "$MOCK_EXPECT_NAME" ]]
     fi
-    printf '%s' "$9" > "$MOCK_STATE" ;;
+    if [[ -n "${MOCK_EXPECT_IDENTITY:-}" ]]; then
+      [[ "${10:-}" == --identity-id && "${11:-}" == "$MOCK_EXPECT_IDENTITY" && "${12:-}" == --format && "${13:-}" == json && $# -eq 13 ]]
+    else
+      [[ "${10:-}" == --format && "${11:-}" == json && $# -eq 11 ]]
+    fi
+    printf '%s' "$9" > "$MOCK_STATE"
+    printf '{"id":"mock-id","display_name":"mock"}\n' ;;
   list)
     if [[ "${MOCK_FULL_LIST:-0}" == 1 ]]; then
       limit=25

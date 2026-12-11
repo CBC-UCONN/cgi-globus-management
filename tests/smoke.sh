@@ -33,8 +33,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-cp "$REPO_DIR/tests/fixtures/project_metadata.yml" "$TEST_DIR/"
 CREATE_ATTEMPTED=1
-"$BIN/create-collection.sh" "$DIR_NAME"
+"$BIN/create-collection.sh" "$DIR_NAME" 'Globus tools smoke test'
 [[ -n "$("$BIN/find_collections.sh" "$DIR_NAME")" ]] || { echo "FAIL: collection not found by keyword" >&2; exit 1; }
 echo "PASS"

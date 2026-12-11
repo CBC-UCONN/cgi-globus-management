@@ -45,18 +45,29 @@ Use a separate test endpoint or mapped collection on scratch storage and a test 
 
 ## Usage
 
-Place `project_metadata.yml` with a top-level `project_name` in the directory under the configured root. Directory arguments are single names without slashes or commas.
+Directory arguments are single names without slashes or commas. Creation requires a display name and prints only the created collection ID to stdout; it does not read a metadata file.
 
 ```bash
-./bin/create-collection.sh some-dir
+./bin/create-collection.sh some-dir 'Project display name'
 ./bin/find_collections.sh some-dir
 ./bin/delete-collection.sh COLLECTION_ID
 ./bin/add-collection-admin.sh COLLECTION_ID person@example.org
 ```
 
+To look up a top-level key in a YAML file, use `yaml-value.sh` with the key followed by the file path. It prints strings as text and other values as YAML; missing keys, invalid YAML, and unreadable files produce an error. For example, use a metadata value as the display name:
+
+```bash
+display_name=$(./bin/yaml-value.sh project_name /path/to/project_metadata.yml) || exit 1
+./bin/create-collection.sh some-dir "$display_name"
+```
+
+The YAML helper uses PyYAML from the project environment. Run `make install` after updating the dependencies.
+
 Creation tags the collection with the directory name; lookup prints matching IDs, one per line. Delete accepts an explicit collection ID and immediately deletes it: verify the ID and environment first. Deleting a mapped collection can also delete its guest collections. Lookup requests collections page by page and fails if pagination does not advance or takes more than 60 seconds.
 
-`add-collection-admin.sh` grants the supplied email/username the `administrator` role on the specified collection. It looks up the value as a Globus identity username and provisions an `unused` identity if no identity exists for it. This does not send an invitation email or register the person with an identity provider; the person must authenticate with that identity before using Globus. If their Globus username differs from their email address, pass the username that Globus recognizes. The caller needs GCS permission to manage roles on the collection and Auth consent to view/provision identities.
+`add-collection-admin.sh` grants the supplied email/username read access to the root of the specified guest collection; despite its name, it no longer grants an administrator role. The collection must be on the configured endpoint. It looks up the value as a Globus identity username and provisions an `unused` identity if no identity exists for it. This does not send an invitation email or register the person with an identity provider; the person must authenticate with that identity before using Globus. If their Globus username differs from their email address, pass the username that Globus recognizes. The caller needs permission to view the collection on GCS, manage its permissions through Transfer, and view/provision identities through Auth.
+
+Globus permissions are additive: this command does not remove existing roles or permissions, including administrator roles granted by older versions of the script. Existing direct, group, or linked-identity access may still grant write or sharing privileges and must be reviewed separately. Globus does not support a read-only sharing manager: its [access manager role](https://docs.globus.org/api/transfer/permissions/#roles) can share with others but implicitly grants read/write access. The `--allow-sharing` option therefore fails without changing permissions.
 
 For interactive authentication, the identity lookup requires additional consent beyond the default login. After logging in, request it using your own Globus username (not necessarily the administrator's email):
 

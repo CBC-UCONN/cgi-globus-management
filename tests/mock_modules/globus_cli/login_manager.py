@@ -17,6 +17,10 @@ class LoginManager:
         return MockAuthClient()
 
     def get_gcs_client(self, *, endpoint_id):
+        assert str(endpoint_id) == "00000000-0000-0000-0000-000000000001"
+        return MockClient()
+
+    def get_transfer_client(self):
         return MockClient()
 
     def close(self):
@@ -24,12 +28,24 @@ class LoginManager:
 
 
 class MockClient:
-    def create_role(self, role):
-        assert role["role"] == "administrator"
-        assert role["principal"].startswith("urn:globus:auth:identity:")
+    def get_collection(self, collection_id):
+        assert str(collection_id) == "00000000-0000-0000-0000-000000000002"
+        if os.environ.get("MOCK_WRONG_ENDPOINT") == "1":
+            raise RuntimeError("Collection not found on configured endpoint")
+        return {}
+
+    def add_endpoint_acl_rule(self, collection_id, rule):
+        assert str(collection_id) == "00000000-0000-0000-0000-000000000002"
+        assert rule == {
+            "DATA_TYPE": "access",
+            "principal_type": "identity",
+            "principal": "00000000-0000-0000-0000-000000000099",
+            "path": "/",
+            "permissions": "r",
+        }
         with open(os.environ["MOCK_ROLE_STATE"], "w") as role_file:
-            role_file.write(str(role))
-        return {"id": "mock-role-id"}
+            role_file.write(str(rule))
+        return {"access_id": "mock-access-id"}
 
     def get_collection_list(self, **options):
         if os.environ.get("MOCK_REPEAT_MARKER") == "1":
