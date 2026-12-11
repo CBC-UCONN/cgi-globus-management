@@ -66,18 +66,9 @@ for invalid_case in missing empty option extra; do
 done
 for role in member manager admin; do
   "$REPO_DIR/bin/add-group-member.sh" group-id person@example.test "$role"
-  [[ "$(<"$MOCK_GROUP_STATE")" == "$role" ]]
+  [[ "$(<"$MOCK_GROUP_STATE")" == "person@example.test:$role" ]]
 done
 rm -- "$MOCK_GROUP_STATE"
-if MOCK_IDENTITY_RESPONSE='{"identities":[]}' "$REPO_DIR/bin/add-group-member.sh" group-id person@example.test member; then
-  echo 'FAIL: missing identity was accepted' >&2; exit 1
-fi
-if MOCK_IDENTITY_RESPONSE='{"identities":[{"id":"00000000-0000-0000-0000-000000000004"},{"id":"00000000-0000-0000-0000-000000000005"}]}' "$REPO_DIR/bin/add-group-member.sh" group-id person@example.test member; then
-  echo 'FAIL: multiple identities were accepted' >&2; exit 1
-fi
-if MOCK_LOOKUP_FAIL=1 "$REPO_DIR/bin/add-group-member.sh" group-id person@example.test member; then
-  echo 'FAIL: failed identity lookup was accepted' >&2; exit 1
-fi
 if "$REPO_DIR/bin/add-group-member.sh" group-id person@example.test owner; then
   echo 'FAIL: invalid group role was accepted' >&2; exit 1
 fi

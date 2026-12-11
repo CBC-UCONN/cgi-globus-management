@@ -34,12 +34,11 @@ class MockClient:
             raise RuntimeError("Collection not found on configured endpoint")
         return {}
 
-    def add_endpoint_role(self, collection_id, rule):
-        assert str(collection_id) == "00000000-0000-0000-0000-000000000002"
+    def create_role(self, rule):
         assert rule == {
-            "DATA_TYPE": "role",
-            "principal_type": "identity",
-            "principal": "00000000-0000-0000-0000-000000000099",
+            "DATA_TYPE": "role#1.0.0",
+            "collection": "00000000-0000-0000-0000-000000000002",
+            "principal": "urn:globus:auth:identity:00000000-0000-0000-0000-000000000099",
             "role": os.environ["MOCK_EXPECT_ROLE"],
         }
         with open(os.environ["MOCK_ROLE_STATE"], "w") as role_file:

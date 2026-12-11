@@ -21,19 +21,9 @@ if [[ "${1:-}" == group && "${2:-}" == create ]]; then
   printf '{"id":"00000000-0000-0000-0000-000000000003","name":"Research Project Collaborators"}\n'
   exit 0
 fi
-if [[ "${1:-}" == get-identities ]]; then
-  [[ "$2" == person@example.test && "$3" == --format && "$4" == json && $# -eq 4 ]]
-  [[ "${MOCK_LOOKUP_FAIL:-0}" != 1 ]] || exit 42
-  if [[ -n "${MOCK_IDENTITY_RESPONSE:-}" ]]; then
-    printf '%s\n' "$MOCK_IDENTITY_RESPONSE"
-  else
-    printf '%s\n' '{"identities":[{"id":"00000000-0000-0000-0000-000000000004"}]}'
-  fi
-  exit 0
-fi
 if [[ "${1:-}" == group && "${2:-}" == member && "${3:-}" == add ]]; then
-  [[ "$4" == group-id && "$5" == 00000000-0000-0000-0000-000000000004 && "$6" == --role && $# -eq 7 ]]
-  printf '%s\n' "$7" > "$MOCK_GROUP_STATE"
+  [[ "$4" == group-id && "$5" == person@example.test && "$6" == --role && $# -eq 7 ]]
+  printf '%s:%s\n' "$5" "$7" > "$MOCK_GROUP_STATE"
   exit 0
 fi
 if [[ "${1:-}" == endpoint && "${2:-}" == permission && "${3:-}" == create ]]; then

@@ -18,7 +18,8 @@ def add_collection_role(manager, endpoint_id, collection_id, email, role):
     if role not in ROLES:
         raise ValueError(f"Invalid collection role: {role}")
 
-    manager.get_gcs_client(endpoint_id=endpoint_id).get_collection(collection_id)
+    gcs_client = manager.get_gcs_client(endpoint_id=endpoint_id)
+    gcs_client.get_collection(collection_id)
     manager.add_requirement(AuthScopes.resource_server, [AuthScopes.view_identities])
     manager.assert_logins(AuthScopes.resource_server)
 
@@ -28,11 +29,10 @@ def add_collection_role(manager, endpoint_id, collection_id, email, role):
         raise RuntimeError(f"Globus Auth did not return an identity for {email}")
     identity_id = uuid.UUID(identities[0]["id"])
 
-    transfer_client = manager.get_transfer_client()
-    assignment = transfer_client.add_endpoint_role(collection_id, {
-        "DATA_TYPE": "role",
-        "principal_type": "identity",
-        "principal": str(identity_id),
+    assignment = gcs_client.create_role({
+        "DATA_TYPE": "role#1.0.0",
+        "collection": str(collection_id),
+        "principal": f"urn:globus:auth:identity:{identity_id}",
         "role": role,
     })
     return identity_id, assignment
