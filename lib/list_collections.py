@@ -8,13 +8,13 @@ from find_collections import list_collections, report_timeout
 
 
 def main():
-    endpoint = sys.argv[1]
+    endpoint, mapped_collection = sys.argv[1:]
     signal.signal(signal.SIGTERM, report_timeout)
     manager = LoginManager()
     try:
         client = manager.get_gcs_client(endpoint_id=uuid.UUID(endpoint))
-        for collection in list_collections(client):
-            print(f"{collection.get('display_name', '')}\t{', '.join(collection.get('keywords') or [])}")
+        for collection in list_collections(client, mapped_collection):
+            print(f"{collection.get('display_name', '')}\t{collection['id']}\t{', '.join(collection.get('keywords') or [])}")
     finally:
         manager.close()
 

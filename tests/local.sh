@@ -16,7 +16,7 @@ export GLOBUS_CLI_CLIENT_ID=inherited GLOBUS_CLI_CLIENT_SECRET=inherited
 export GLOBUS_CLIENT_ID=inherited GLOBUS_CLIENT_SECRET=inherited
 export GLOBUS_DATA_ROOT=/inherited
 bash -c 'source "$1/lib/common.sh"; [[ "$GLOBUS_DATA_ROOT" == / ]]' _ "$REPO_DIR"
-MOCK_EXPECT_UNFILTERED=1 bash "$REPO_DIR/bin/list-collections.sh" > "$TEMP_DIR/list-output"
+MOCK_EXPECT_MAPPED=1 bash "$REPO_DIR/bin/list-collections.sh" > "$TEMP_DIR/list-output"
 printf 'GLOBUS_DATA_ROOT=\n' >> "$TEMP_DIR/config/config.env"
 bash -c 'source "$1/lib/common.sh"; [[ "$GLOBUS_DATA_ROOT" == / ]]' _ "$REPO_DIR"
 printf 'GLOBUS_DATA_ROOT=relative\n' >> "$TEMP_DIR/config/config.env"
@@ -26,10 +26,10 @@ if bash "$REPO_DIR/bin/list-collections.sh" > "$TEMP_DIR/list-output" 2> "$TEMP_
 fi
 grep -q 'GLOBUS_DATA_ROOT must be an absolute path' "$TEMP_DIR/list-error"
 printf 'GLOBUS_DATA_ROOT=%q\n' "$TEMP_DIR/data" >> "$TEMP_DIR/config/config.env"
-MOCK_EXPECT_UNFILTERED=1 MOCK_FULL_LIST=1 bash "$REPO_DIR/bin/list-collections.sh" > "$TEMP_DIR/list-output"
+MOCK_EXPECT_MAPPED=1 MOCK_FULL_LIST=1 bash "$REPO_DIR/bin/list-collections.sh" > "$TEMP_DIR/list-output"
 [[ $(wc -l < "$TEMP_DIR/list-output") -eq 26 ]]
-grep -Fxq $'Collection 0\t' "$TEMP_DIR/list-output"
-grep -Fxq $'Later collection\texample, research' "$TEMP_DIR/list-output"
+grep -Fxq $'Collection 0\t0\t' "$TEMP_DIR/list-output"
+grep -Fxq $'Later collection\tlater-id\texample, research' "$TEMP_DIR/list-output"
 [[ "$(MOCK_EXPECT_MAPPED=1 MOCK_FULL_LIST=1 bash "$REPO_DIR/bin/find-collections.sh" example)" == later-id ]]
 if MOCK_REPEAT_MARKER=1 bash "$REPO_DIR/bin/list-collections.sh" > "$TEMP_DIR/list-output" 2> "$TEMP_DIR/list-error"; then
   echo 'FAIL: repeated marker was accepted' >&2
