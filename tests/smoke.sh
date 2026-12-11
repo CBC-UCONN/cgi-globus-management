@@ -12,7 +12,7 @@ CREATE_ATTEMPTED=0
 cleanup() {
   local status=$? ids id cleanup_failed=0
   trap - EXIT
-  if ids="$("$BIN/find_collections.sh" "$DIR_NAME")"; then
+  if ids="$("$BIN/find-collections.sh" "$DIR_NAME")"; then
     if (( CREATE_ATTEMPTED )) && [[ -z "$ids" ]]; then
       echo "No collection found after creation was attempted" >&2
       cleanup_failed=1
@@ -35,5 +35,5 @@ trap cleanup EXIT
 
 CREATE_ATTEMPTED=1
 "$BIN/create-collection.sh" "$DIR_NAME" 'Globus tools smoke test'
-[[ -n "$("$BIN/find_collections.sh" "$DIR_NAME")" ]] || { echo "FAIL: collection not found by keyword" >&2; exit 1; }
+[[ -n "$("$BIN/find-collections.sh" "$DIR_NAME")" ]] || { echo "FAIL: collection not found by keyword" >&2; exit 1; }
 echo "PASS"

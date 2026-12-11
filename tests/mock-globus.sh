@@ -11,6 +11,40 @@ if [[ "${1:-}" == ls ]]; then
   printf 'directory/\nfile.txt\n'
   exit 0
 fi
+if [[ "${1:-}" == group && "${2:-}" == create ]]; then
+  [[ "$3" == 'Research Project Collaborators' ]]
+  if [[ $# -eq 7 ]]; then
+    [[ "$4" == --description && "$5" == 'Research data' && "$6" == --format && "$7" == json ]]
+  else
+    [[ $# -eq 5 && "$4" == --format && "$5" == json ]]
+  fi
+  printf '{"id":"00000000-0000-0000-0000-000000000003","name":"Research Project Collaborators"}\n'
+  exit 0
+fi
+if [[ "${1:-}" == get-identities ]]; then
+  [[ "$2" == person@example.test && "$3" == --format && "$4" == json && $# -eq 4 ]]
+  [[ "${MOCK_LOOKUP_FAIL:-0}" != 1 ]] || exit 42
+  if [[ -n "${MOCK_IDENTITY_RESPONSE:-}" ]]; then
+    printf '%s\n' "$MOCK_IDENTITY_RESPONSE"
+  else
+    printf '%s\n' '{"identities":[{"id":"00000000-0000-0000-0000-000000000004"}]}'
+  fi
+  exit 0
+fi
+if [[ "${1:-}" == group && "${2:-}" == member && "${3:-}" == add ]]; then
+  [[ "$4" == group-id && "$5" == 00000000-0000-0000-0000-000000000004 && "$6" == --role && $# -eq 7 ]]
+  printf '%s\n' "$7" > "$MOCK_GROUP_STATE"
+  exit 0
+fi
+if [[ "${1:-}" == endpoint && "${2:-}" == permission && "${3:-}" == create ]]; then
+  [[ "$4" == collection-id:/ && "$5" == --permissions && "$6" == r && $# -eq 8 ]]
+  case "$7:$8" in
+    --group:group-id|--identity:person@example.test) ;;
+    *) exit 1 ;;
+  esac
+  printf '%s\n' "$7:$8" > "$MOCK_GROUP_STATE"
+  exit 0
+fi
 case "$3" in
   create)
     if [[ -n "${MOCK_EXPECT_PATH:-}" ]]; then

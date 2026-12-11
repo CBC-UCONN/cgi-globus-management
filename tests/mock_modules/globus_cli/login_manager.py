@@ -34,18 +34,17 @@ class MockClient:
             raise RuntimeError("Collection not found on configured endpoint")
         return {}
 
-    def add_endpoint_acl_rule(self, collection_id, rule):
+    def add_endpoint_role(self, collection_id, rule):
         assert str(collection_id) == "00000000-0000-0000-0000-000000000002"
         assert rule == {
-            "DATA_TYPE": "access",
+            "DATA_TYPE": "role",
             "principal_type": "identity",
             "principal": "00000000-0000-0000-0000-000000000099",
-            "path": "/",
-            "permissions": "r",
+            "role": os.environ["MOCK_EXPECT_ROLE"],
         }
         with open(os.environ["MOCK_ROLE_STATE"], "w") as role_file:
             role_file.write(str(rule))
-        return {"access_id": "mock-access-id"}
+        return {"id": "mock-role-id"}
 
     def get_collection_list(self, **options):
         if os.environ.get("MOCK_REPEAT_MARKER") == "1":

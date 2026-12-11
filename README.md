@@ -49,10 +49,18 @@ Directory arguments are single names without slashes or commas. Creation require
 
 ```bash
 ./bin/create-collection.sh some-dir 'Project display name'
-./bin/find_collections.sh some-dir
+./bin/find-collections.sh some-dir
 ./bin/delete-collection.sh COLLECTION_ID
-./bin/add-collection-admin.sh COLLECTION_ID person@example.org
+./bin/add-collection-role.sh COLLECTION_ID person@example.org activity_monitor
+./bin/create-group.sh 'Research Project Collaborators'
+./bin/add-group-member.sh GROUP_ID person@example.org member
+./bin/create-permission.sh COLLECTION_ID --group GROUP_ID
+./bin/create-permission.sh COLLECTION_ID --identity person@example.org
 ```
+
+`create-group.sh` takes a group name and prints the new group ID. `add-group-member.sh` resolves an existing Globus identity by username (often an email address) and adds it with the required role `member`, `manager`, or `admin`. It fails if no single identity is found; it does not provision an identity. An email address that is not the person's Globus username will not necessarily resolve to their identity. Group managers and admins can manage group membership, so choose roles carefully.
+
+`create-permission.sh` adds a read-only access rule at the root of the specified collection for either a group ID or an identity ID or Globus username. It does not verify that the collection belongs to the configured endpoint: verify the collection and principal before running it. Permissions are additive and existing access is not removed. The caller must be authorized to manage collection permissions and may need additional Globus consent. These wrappers use the configured authentication mode and do not run `globus login` themselves.
 
 To look up a top-level key in a YAML file, use `yaml-value.sh` with the key followed by the file path. It prints strings as text and other values as YAML; missing keys, invalid YAML, and unreadable files produce an error. For example, use a metadata value as the display name:
 
@@ -65,9 +73,9 @@ The YAML helper uses PyYAML from the project environment. Run `make install` aft
 
 Creation tags the collection with the directory name; lookup prints matching IDs, one per line. Delete accepts an explicit collection ID and immediately deletes it: verify the ID and environment first. Deleting a mapped collection can also delete its guest collections. Lookup requests collections page by page and fails if pagination does not advance or takes more than 60 seconds.
 
-`add-collection-admin.sh` grants the supplied email/username read access to the root of the specified guest collection; despite its name, it no longer grants an administrator role. The collection must be on the configured endpoint. It looks up the value as a Globus identity username and provisions an `unused` identity if no identity exists for it. This does not send an invitation email or register the person with an identity provider; the person must authenticate with that identity before using Globus. If their Globus username differs from their email address, pass the username that Globus recognizes. The caller needs permission to view the collection on GCS, manage its permissions through Transfer, and view/provision identities through Auth.
+`add-collection-role.sh` assigns the specified collection role to an identity. Supported roles are `administrator`, `access_manager`, `activity_manager`, and `activity_monitor`; choose carefully because their privileges differ. The collection must be on the configured endpoint. The command looks up the supplied email as a Globus identity username and provisions an `unused` identity if none exists. This does not send an invitation email or register the person with an identity provider; they must authenticate with that identity before using Globus. If their Globus username differs from their email address, pass the username that Globus recognizes. The caller needs permission to view the collection on GCS, manage its roles through Transfer, and view/provision identities through Auth.
 
-Globus permissions are additive: this command does not remove existing roles or permissions, including administrator roles granted by older versions of the script. Existing direct, group, or linked-identity access may still grant write or sharing privileges and must be reviewed separately. Globus does not support a read-only sharing manager: its [access manager role](https://docs.globus.org/api/transfer/permissions/#roles) can share with others but implicitly grants read/write access. The `--allow-sharing` option therefore fails without changing permissions.
+Globus permissions are additive: this command does not remove existing roles or permissions, including read ACLs created by the former `add-collection-admin.sh`. Existing direct, group, or linked-identity access may still grant write or sharing privileges and must be reviewed separately. Globus does not support a read-only sharing manager: its [access manager role](https://docs.globus.org/api/transfer/permissions/#roles) can share with others but implicitly grants read/write access. Assigning a role is not the same as granting a read-only data ACL.
 
 For interactive authentication, the identity lookup requires additional consent beyond the default login. After logging in, request it using your own Globus username (not necessarily the administrator's email):
 

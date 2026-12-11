@@ -9,11 +9,14 @@ from globus_cli.login_manager.errors import MissingLoginError
 
 
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+ROLES = {"administrator", "access_manager", "activity_manager", "activity_monitor"}
 
 
-def add_collection_admin(manager, endpoint_id, collection_id, email):
+def add_collection_role(manager, endpoint_id, collection_id, email, role):
     if not EMAIL_RE.fullmatch(email):
         raise ValueError(f"Invalid email address: {email}")
+    if role not in ROLES:
+        raise ValueError(f"Invalid collection role: {role}")
 
     manager.get_gcs_client(endpoint_id=endpoint_id).get_collection(collection_id)
     manager.add_requirement(AuthScopes.resource_server, [AuthScopes.view_identities])
@@ -26,27 +29,26 @@ def add_collection_admin(manager, endpoint_id, collection_id, email):
     identity_id = uuid.UUID(identities[0]["id"])
 
     transfer_client = manager.get_transfer_client()
-    rule = transfer_client.add_endpoint_acl_rule(collection_id, {
-        "DATA_TYPE": "access",
+    assignment = transfer_client.add_endpoint_role(collection_id, {
+        "DATA_TYPE": "role",
         "principal_type": "identity",
         "principal": str(identity_id),
-        "path": "/",
-        "permissions": "r",
+        "role": role,
     })
-    return identity_id, rule
+    return identity_id, assignment
 
 
 def main():
-    if len(sys.argv) != 4:
-        raise SystemExit("Usage: add_collection_admin.py <endpoint ID> <collection ID> <email>")
-    endpoint_id, collection_id, email = sys.argv[1:]
+    if len(sys.argv) != 5:
+        raise SystemExit("Usage: add_collection_admin.py <endpoint ID> <collection ID> <email> <role>")
+    endpoint_id, collection_id, email, role = sys.argv[1:]
     endpoint_id = uuid.UUID(endpoint_id)
     collection_id = uuid.UUID(collection_id)
 
     manager = LoginManager()
     try:
         try:
-            identity_id, rule = add_collection_admin(manager, endpoint_id, collection_id, email)
+            identity_id, assignment = add_collection_role(manager, endpoint_id, collection_id, email, role)
         except MissingLoginError as error:
             if AuthScopes.resource_server not in error.missing_servers:
                 raise
@@ -57,9 +59,9 @@ def main():
                 f"{AuthScopes.view_identities} YOUR_GLOBUS_USERNAME\n\n"
                 "Replace YOUR_GLOBUS_USERNAME with your own Globus username."
             ) from error
-        print(f"Granted read access to {email} (identity {identity_id})")
-        if rule.get("access_id"):
-            print(f"Access rule ID: {rule['access_id']}")
+        print(f"Granted {role} role to {email} (identity {identity_id})")
+        if assignment.get("id"):
+            print(f"Role ID: {assignment['id']}")
     finally:
         manager.close()
 
