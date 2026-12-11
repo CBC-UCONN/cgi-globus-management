@@ -8,6 +8,7 @@ export GLOBUS_TOOLS_CONFIG_DIR="$TEMP_DIR/config"
 export GLOBUS_BIN="$REPO_DIR/tests/mock-globus.sh"
 export MOCK_STATE="$TEMP_DIR/state"
 export MOCK_ROLE_STATE="$TEMP_DIR/role-state"
+export MOCK_GROUP_STATE="$TEMP_DIR/group-state"
 export PYTHONPATH="$REPO_DIR/tests/mock_modules${PYTHONPATH:+:$PYTHONPATH}"
 printf 'GLOBUS_ENDPOINT_ID=00000000-0000-0000-0000-000000000001\nGLOBUS_MAPPED_COLLECTION_ID=test\n' > "$TEMP_DIR/config/config.env"
 chmod 600 "$TEMP_DIR/config/config.env"
@@ -41,6 +42,26 @@ if bash "$REPO_DIR/bin/list-collections.sh" unexpected > "$TEMP_DIR/list-output"
   exit 1
 fi
 grep -q 'Usage:' "$TEMP_DIR/list-error"
+"$REPO_DIR/bin/delete-group.sh" group-id
+[[ $(<"$MOCK_GROUP_STATE") == group-id ]]
+rm -- "$MOCK_GROUP_STATE"
+for invalid in '' --help; do
+  if "$REPO_DIR/bin/delete-group.sh" "$invalid" 2> "$TEMP_DIR/group-error"; then
+    echo 'FAIL: invalid group ID was accepted' >&2
+    exit 1
+  fi
+  grep -q 'Usage:' "$TEMP_DIR/group-error"
+done
+if "$REPO_DIR/bin/delete-group.sh" group-id extra 2> "$TEMP_DIR/group-error"; then
+  echo 'FAIL: extra group deletion argument was accepted' >&2
+  exit 1
+fi
+grep -q 'Usage:' "$TEMP_DIR/group-error"
+if MOCK_GROUP_DELETE_FAIL=1 "$REPO_DIR/bin/delete-group.sh" group-id; then
+  echo 'FAIL: group deletion failure was ignored' >&2
+  exit 1
+fi
+test ! -e "$MOCK_GROUP_STATE"
 mkdir "$TEMP_DIR/data/example"
 cp "$REPO_DIR/tests/fixtures/project_metadata.yml" "$TEMP_DIR/data/example/"
 MOCK_EXPECT_PATH=/example MOCK_EXPECT_NAME='Example project' "$REPO_DIR/bin/create-collection.sh" example 'Example project'

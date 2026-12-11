@@ -26,6 +26,12 @@ if [[ "${1:-}" == group && "${2:-}" == create ]]; then
   printf '{"id":"00000000-0000-0000-0000-000000000003","name":"Research Project Collaborators"}\n'
   exit 0
 fi
+if [[ "${1:-}" == group && "${2:-}" == delete ]]; then
+  [[ $# -eq 3 && "$3" == group-id ]]
+  [[ "${MOCK_GROUP_DELETE_FAIL:-0}" != 1 ]] || exit 42
+  printf '%s\n' "$3" > "$MOCK_GROUP_STATE"
+  exit 0
+fi
 if [[ "${1:-}" == group && "${2:-}" == member && "${3:-}" == add ]]; then
   [[ "$4" == group-id && "$5" == person@example.test && "$6" == --role && $# -eq 7 ]]
   printf '%s:%s\n' "$5" "$7" > "$MOCK_GROUP_STATE"

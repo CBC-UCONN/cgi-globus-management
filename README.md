@@ -50,10 +50,13 @@ Place `project_metadata.yml` with a top-level `project_name` in the directory un
 ./bin/list-collections.sh
 ./bin/find_collections.sh some-dir
 ./bin/delete-collection.sh COLLECTION_ID
+./bin/delete-group.sh GROUP_ID
 ./bin/add-collection-role.sh COLLECTION_ID person@example.org access_manager
 ```
 
 Creation tags the collection with the directory name; lookup prints matching IDs, one per line. Delete accepts an explicit collection ID and immediately deletes it: verify the ID and environment first. Deleting a mapped collection can also delete its guest collections. Lookup requests collections page by page and fails if pagination does not advance or takes more than 60 seconds.
+
+`delete-group.sh` deletes the group identified by its explicit group ID. Verify the group ID and authentication context before running it.
 
 `list-collections.sh` lists guest collections under the configured mapped collection that are visible to the authenticated identity, one per line. Each line contains the collection ID, comma-separated keywords, and display name, separated by tabs; collections without keywords have an empty second field. It reads all pages and fails if pagination does not advance or takes more than 60 seconds; access permissions may limit which collections are visible.
 
