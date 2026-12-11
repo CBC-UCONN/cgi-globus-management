@@ -46,13 +46,17 @@ class MockClient:
         return {"id": "mock-role-id"}
 
     def get_collection_list(self, **options):
+        if os.environ.get("MOCK_EXPECT_UNFILTERED") == "1":
+            assert "mapped_collection_id" not in options
+        if os.environ.get("MOCK_EXPECT_MAPPED") == "1":
+            assert options.get("mapped_collection_id") == "test"
         if os.environ.get("MOCK_REPEAT_MARKER") == "1":
             return {"data": [], "has_next_page": True, "marker": "same"}
         if os.environ.get("MOCK_FULL_LIST") == "1":
             if "marker" not in options:
-                return {"data": [{"id": str(index), "keywords": []} for index in range(25)],
+                return {"data": [{"id": str(index), "display_name": f"Collection {index}", "keywords": []} for index in range(25)],
                         "has_next_page": True, "marker": "next"}
-            return {"data": [{"id": "later-id", "keywords": ["example"]}], "has_next_page": False}
+            return {"data": [{"id": "later-id", "display_name": "Later collection", "keywords": ["example", "research"]}], "has_next_page": False}
         state = os.environ["MOCK_STATE"]
         if os.path.exists(state):
             with open(state) as state_file:

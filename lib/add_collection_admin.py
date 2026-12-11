@@ -2,6 +2,7 @@ import re
 import sys
 import uuid
 
+from globus_sdk import GCSRoleDocument
 from globus_sdk.scopes import AuthScopes
 
 from globus_cli.login_manager import LoginManager
@@ -12,11 +13,11 @@ EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 ROLES = {"administrator", "access_manager", "activity_manager", "activity_monitor"}
 
 
-def add_collection_role(manager, endpoint_id, collection_id, email, role):
-    if not EMAIL_RE.fullmatch(email):
-        raise ValueError(f"Invalid email address: {email}")
+def add_collection_admin(manager, endpoint_id, collection_id, email, role):
     if role not in ROLES:
         raise ValueError(f"Invalid collection role: {role}")
+    if not EMAIL_RE.fullmatch(email):
+        raise ValueError(f"Invalid email address: {email}")
 
     gcs_client = manager.get_gcs_client(endpoint_id=endpoint_id)
     gcs_client.get_collection(collection_id)
@@ -29,13 +30,12 @@ def add_collection_role(manager, endpoint_id, collection_id, email, role):
         raise RuntimeError(f"Globus Auth did not return an identity for {email}")
     identity_id = uuid.UUID(identities[0]["id"])
 
-    assignment = gcs_client.create_role({
-        "DATA_TYPE": "role#1.0.0",
-        "collection": str(collection_id),
-        "principal": f"urn:globus:auth:identity:{identity_id}",
-        "role": role,
-    })
-    return identity_id, assignment
+    result = gcs_client.create_role(GCSRoleDocument(
+        collection=str(collection_id),
+        principal=f"urn:globus:auth:identity:{identity_id}",
+        role=role,
+    ))
+    return identity_id, result
 
 
 def main():
@@ -48,7 +48,7 @@ def main():
     manager = LoginManager()
     try:
         try:
-            identity_id, assignment = add_collection_role(manager, endpoint_id, collection_id, email, role)
+            identity_id, result = add_collection_admin(manager, endpoint_id, collection_id, email, role)
         except MissingLoginError as error:
             if AuthScopes.resource_server not in error.missing_servers:
                 raise
@@ -60,8 +60,8 @@ def main():
                 "Replace YOUR_GLOBUS_USERNAME with your own Globus username."
             ) from error
         print(f"Granted {role} role to {email} (identity {identity_id})")
-        if assignment.get("id"):
-            print(f"Role ID: {assignment['id']}")
+        if result.get("id"):
+            print(f"Role ID: {result['id']}")
     finally:
         manager.close()
 

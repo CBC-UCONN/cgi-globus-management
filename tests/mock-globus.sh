@@ -11,6 +11,11 @@ if [[ "${1:-}" == ls ]]; then
   printf 'directory/\nfile.txt\n'
   exit 0
 fi
+if [[ "${1:-}" == group && "${2:-}" == list ]]; then
+  [[ $# -eq 2 ]]
+  printf 'Research Project Collaborators\n'
+  exit 0
+fi
 if [[ "${1:-}" == group && "${2:-}" == create ]]; then
   [[ "$3" == 'Research Project Collaborators' ]]
   if [[ $# -eq 7 ]]; then

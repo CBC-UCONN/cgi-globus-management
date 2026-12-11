@@ -29,7 +29,7 @@ chmod 700 ~/.config/globus-tools
 install -m 600 config/prod.env.example ~/.config/globus-tools/config.env
 ```
 
-Edit the file privately and set `GLOBUS_ENDPOINT_ID`, `GLOBUS_MAPPED_COLLECTION_ID`, and `GLOBUS_DATA_ROOT`. The file is sourced as Bash, so quote values containing spaces or shell metacharacters. The absolute data root is the local directory containing project directories and is also used as the path within the mapped collection. If those paths differ, set `GLOBUS_MAPPED_DATA_ROOT` to the corresponding absolute path within the mapped collection. For configurations that previously relied on the default mapped path `/`, explicitly set `GLOBUS_MAPPED_DATA_ROOT=/` to preserve that behavior. The file must be owned by the service account and have mode 600 or 400. `GLOBUS_TOOLS_CONFIG_DIR` overrides the config directory. Existing `test.env` or `prod.env` files are no longer selected; migrate the desired settings to `config.env`.
+Edit the file privately and set `GLOBUS_ENDPOINT_ID`, `GLOBUS_MAPPED_COLLECTION_ID`, and `GLOBUS_DATA_ROOT`. The file is sourced as Bash, so quote values containing spaces or shell metacharacters. The absolute data root is the local directory containing project directories and is also used as the path within the mapped collection. If those paths differ, set `GLOBUS_MAPPED_DATA_ROOT` to the corresponding absolute path within the mapped collection. The file must be owned by the service account and have mode 600 or 400. `GLOBUS_TOOLS_CONFIG_DIR` overrides the config directory. 
 
 For interactive authentication, omit `GLOBUS_CLIENT_ID` and `GLOBUS_CLIENT_SECRET`, then log in as the service account before running the tools:
 
@@ -41,43 +41,27 @@ If the storage gateway's user credential belongs to a linked identity other than
 
 Some endpoints require additional consent: follow the CLI's instructions to authorize the endpoint or collection when prompted. For unattended client authentication, set both `GLOBUS_CLIENT_ID` and `GLOBUS_CLIENT_SECRET` in the config file; do not run `globus login` with client credentials set in the shell. The loader translates these names to the environment variables expected by Globus CLI. Rename the old `GLOBUS_CLI_CLIENT_ID` and `GLOBUS_CLI_CLIENT_SECRET` entries in existing configuration files; nonempty legacy values are rejected. Credentials inherited from the shell are ignored by these scripts so the config controls the authentication mode.
 
-Use a separate test endpoint or mapped collection on scratch storage and a test identity or client credentials with permissions isolated from production. The logged-in identity or Globus client must have the endpoint and collection roles and any GCS user credentials required to create, list, and delete guest collections. Never commit real configuration or secrets; if a secret reaches Git history, rotate it. Config files are executable shell code, so only use trusted files.
-
 ## Usage
 
-Directory arguments are single names without slashes or commas. Creation requires a display name and prints only the created collection ID to stdout; it does not read a metadata file.
+Place `project_metadata.yml` with a top-level `project_name` in the directory under the configured root. Directory arguments are single names without slashes or commas.
 
 ```bash
-./bin/create-collection.sh some-dir 'Project display name'
-./bin/find-collections.sh some-dir
+./bin/create-collection.sh some-dir
+./bin/list-collections.sh
+./bin/find_collections.sh some-dir
 ./bin/delete-collection.sh COLLECTION_ID
-./bin/add-collection-role.sh COLLECTION_ID person@example.org activity_monitor
-./bin/create-group.sh 'Research Project Collaborators'
-./bin/add-group-member.sh GROUP_ID person@example.org member
-./bin/create-permission.sh COLLECTION_ID --group GROUP_ID
-./bin/create-permission.sh COLLECTION_ID --identity person@example.org
+./bin/add-collection-role.sh COLLECTION_ID person@example.org access_manager
 ```
-
-`create-group.sh` takes a group name and prints the new group ID. `add-group-member.sh` passes the supplied email directly to Globus when adding the member with the required role `member`, `manager`, or `admin`; it does not look up or provision an identity. Group managers and admins can manage group membership, so choose roles carefully.
-
-`create-permission.sh` adds a read-only access rule at the root of the specified collection for either a group ID or an identity ID or Globus username. It does not verify that the collection belongs to the configured endpoint: verify the collection and principal before running it. Permissions are additive and existing access is not removed. The caller must be authorized to manage collection permissions and may need additional Globus consent. These wrappers use the configured authentication mode and do not run `globus login` themselves.
-
-To look up a top-level key in a YAML file, use `yaml-value.sh` with the key followed by the file path. It prints strings as text and other values as YAML; missing keys, invalid YAML, and unreadable files produce an error. For example, use a metadata value as the display name:
-
-```bash
-display_name=$(./bin/yaml-value.sh project_name /path/to/project_metadata.yml) || exit 1
-./bin/create-collection.sh some-dir "$display_name"
-```
-
-The YAML helper uses PyYAML from the project environment. Run `make install` after updating the dependencies.
 
 Creation tags the collection with the directory name; lookup prints matching IDs, one per line. Delete accepts an explicit collection ID and immediately deletes it: verify the ID and environment first. Deleting a mapped collection can also delete its guest collections. Lookup requests collections page by page and fails if pagination does not advance or takes more than 60 seconds.
 
-`add-collection-role.sh` assigns the specified collection role to an identity. Supported roles are `administrator`, `access_manager`, `activity_manager`, and `activity_monitor`; choose carefully because their privileges differ. The collection must be on the configured endpoint. The command looks up the supplied email as a Globus identity username and provisions an `unused` identity if none exists. This does not send an invitation email or register the person with an identity provider; they must authenticate with that identity before using Globus. If their Globus username differs from their email address, pass the username that Globus recognizes. The caller needs permission to view the collection and manage its roles through GCS, and view/provision identities through Auth.
+`list-collections.sh` lists all mapped and guest collections visible to the authenticated identity on the configured endpoint, one per line. Each line contains the display name, a tab, and the collection's comma-separated keywords; collections without keywords have an empty second field. It reads all pages and fails if pagination does not advance or takes more than 60 seconds; access permissions may limit which collections are visible.
 
-Globus permissions are additive: this command does not remove existing roles or permissions, including read ACLs created by the former `add-collection-admin.sh`. Existing direct, group, or linked-identity access may still grant write or sharing privileges and must be reviewed separately. Globus does not support a read-only sharing manager: its [access manager role](https://docs.globus.org/api/transfer/permissions/#roles) can share with others but implicitly grants read/write access. Assigning a role is not the same as granting a read-only data ACL.
+`add-collection-role.sh` assigns the specified role (`administrator`, `access_manager`, `activity_manager`, or `activity_monitor`) to an identity on a collection on the configured endpoint, using the GCS API. It looks up the email as a Globus identity username and provisions an `unused` identity if no identity exists for it. This does not send an invitation email or register the person with an identity provider; the person must authenticate with that identity before using Globus. If their Globus username differs from their email address, pass the username that Globus recognizes. The caller needs permission to view and manage roles on the collection through GCS, and view/provision identities through Auth.
 
-For interactive authentication, collection-role identity lookup requires additional consent beyond the default login. After logging in, request it using your own Globus username (not necessarily the administrator's email):
+Globus permissions are additive: this command does not remove existing roles or permissions. Existing direct, group, or linked-identity access may grant additional privileges and must be reviewed separately. The [access manager role](https://docs.globus.org/api/transfer/permissions/#roles) can share with others and implicitly grants read/write access; it is not read-only.
+
+For interactive authentication, the identity lookup requires additional consent beyond the default login. After logging in, request it using your own Globus username (not necessarily the administrator's email):
 
 ```bash
 .venv/bin/globus session update --scope urn:globus:auth:scope:auth.globus.org:view_identities YOUR_GLOBUS_USERNAME

@@ -7,7 +7,7 @@ This repository manages Globus Connect Server v5 guest collections. Read `README
 - `bin/create-collection.sh` creates a guest collection for a single project directory. It reads `project_name` from `project_metadata.yml` and tags the collection with the directory name.
 - `bin/find_collections.sh` and `lib/find_collections.py` find collections by keyword, with pagination and timeout protections.
 - `bin/delete-collection.sh` immediately deletes the collection specified by ID.
-- `bin/add-collection-role.sh` and `lib/add_collection_admin.py` resolve an identity and grant it an explicit collection role.
+- `bin/add-collection-admin.sh` and `lib/add_collection_admin.py` resolve an identity and grant it a collection administrator role.
 - `lib/common.sh` loads and validates configuration and authentication settings for the shell commands.
 - `tests/local.sh`, `tests/mock-globus.sh`, and `tests/mock_modules/` provide offline coverage; `tests/smoke.sh` exercises a live endpoint.
 
