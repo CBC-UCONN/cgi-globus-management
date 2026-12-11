@@ -34,7 +34,7 @@ PYTHON="${GLOBUS_PYTHON:-$REPO_DIR/.venv/bin/python}"
 
 : "${GLOBUS_ENDPOINT_ID:?missing in $CONFIG_FILE}"
 : "${GLOBUS_MAPPED_COLLECTION_ID:?missing in $CONFIG_FILE}"
-: "${GLOBUS_DATA_ROOT:?missing in $CONFIG_FILE}"
+GLOBUS_DATA_ROOT="${GLOBUS_DATA_ROOT:-/}"
 [[ "$GLOBUS_DATA_ROOT" == /* ]] || { echo "GLOBUS_DATA_ROOT must be an absolute path" >&2; exit 1; }
 GLOBUS_MAPPED_DATA_ROOT="${GLOBUS_MAPPED_DATA_ROOT:-/}"
 [[ "$GLOBUS_MAPPED_DATA_ROOT" == /* && "/${GLOBUS_MAPPED_DATA_ROOT#/}/" != *"/../"* && "/${GLOBUS_MAPPED_DATA_ROOT#/}/" != *"/./"* ]] || { echo "GLOBUS_MAPPED_DATA_ROOT must be an absolute collection path without . or .. segments" >&2; exit 1; }

@@ -29,7 +29,7 @@ chmod 700 ~/.config/globus-tools
 install -m 600 config/prod.env.example ~/.config/globus-tools/config.env
 ```
 
-Edit the file privately and set `GLOBUS_ENDPOINT_ID`, `GLOBUS_MAPPED_COLLECTION_ID`, and `GLOBUS_DATA_ROOT`. The file is sourced as Bash, so quote values containing spaces or shell metacharacters. The absolute data root is the local directory containing project directories and is also used as the path within the mapped collection. If those paths differ, set `GLOBUS_MAPPED_DATA_ROOT` to the corresponding absolute path within the mapped collection. The file must be owned by the service account and have mode 600 or 400. `GLOBUS_TOOLS_CONFIG_DIR` overrides the config directory. 
+Edit the file privately and set `GLOBUS_ENDPOINT_ID` and `GLOBUS_MAPPED_COLLECTION_ID`. The file is sourced as Bash, so quote values containing spaces or shell metacharacters. `GLOBUS_DATA_ROOT` is the absolute local directory containing project directories and defaults to `/`. `GLOBUS_MAPPED_DATA_ROOT` is the corresponding absolute path within the mapped collection and also defaults to `/`; set it when the mapped path differs. The file must be owned by the service account and have mode 600 or 400. `GLOBUS_TOOLS_CONFIG_DIR` overrides the config directory.
 
 For interactive authentication, omit `GLOBUS_CLIENT_ID` and `GLOBUS_CLIENT_SECRET`, then log in as the service account before running the tools:
 

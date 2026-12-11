@@ -9,11 +9,23 @@ export GLOBUS_BIN="$REPO_DIR/tests/mock-globus.sh"
 export MOCK_STATE="$TEMP_DIR/state"
 export MOCK_ROLE_STATE="$TEMP_DIR/role-state"
 export PYTHONPATH="$REPO_DIR/tests/mock_modules${PYTHONPATH:+:$PYTHONPATH}"
-printf 'GLOBUS_ENDPOINT_ID=00000000-0000-0000-0000-000000000001\nGLOBUS_MAPPED_COLLECTION_ID=test\nGLOBUS_DATA_ROOT=%q\n' "$TEMP_DIR/data" > "$TEMP_DIR/config/config.env"
+printf 'GLOBUS_ENDPOINT_ID=00000000-0000-0000-0000-000000000001\nGLOBUS_MAPPED_COLLECTION_ID=test\n' > "$TEMP_DIR/config/config.env"
 chmod 600 "$TEMP_DIR/config/config.env"
 export MOCK_AUTH_MODE=interactive
 export GLOBUS_CLI_CLIENT_ID=inherited GLOBUS_CLI_CLIENT_SECRET=inherited
 export GLOBUS_CLIENT_ID=inherited GLOBUS_CLIENT_SECRET=inherited
+export GLOBUS_DATA_ROOT=/inherited
+bash -c 'source "$1/lib/common.sh"; [[ "$GLOBUS_DATA_ROOT" == / ]]' _ "$REPO_DIR"
+MOCK_EXPECT_UNFILTERED=1 bash "$REPO_DIR/bin/list-collections.sh" > "$TEMP_DIR/list-output"
+printf 'GLOBUS_DATA_ROOT=\n' >> "$TEMP_DIR/config/config.env"
+bash -c 'source "$1/lib/common.sh"; [[ "$GLOBUS_DATA_ROOT" == / ]]' _ "$REPO_DIR"
+printf 'GLOBUS_DATA_ROOT=relative\n' >> "$TEMP_DIR/config/config.env"
+if bash "$REPO_DIR/bin/list-collections.sh" > "$TEMP_DIR/list-output" 2> "$TEMP_DIR/list-error"; then
+  echo 'FAIL: relative data root was accepted' >&2
+  exit 1
+fi
+grep -q 'GLOBUS_DATA_ROOT must be an absolute path' "$TEMP_DIR/list-error"
+printf 'GLOBUS_DATA_ROOT=%q\n' "$TEMP_DIR/data" >> "$TEMP_DIR/config/config.env"
 MOCK_EXPECT_UNFILTERED=1 MOCK_FULL_LIST=1 bash "$REPO_DIR/bin/list-collections.sh" > "$TEMP_DIR/list-output"
 [[ $(wc -l < "$TEMP_DIR/list-output") -eq 26 ]]
 grep -Fxq $'Collection 0\t' "$TEMP_DIR/list-output"
