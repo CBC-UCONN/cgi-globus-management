@@ -14,7 +14,7 @@ def main():
     try:
         client = manager.get_gcs_client(endpoint_id=uuid.UUID(endpoint))
         for collection in list_collections(client, mapped_collection):
-            print(f"{collection.get('display_name', '')}\t{collection['id']}\t{', '.join(collection.get('keywords') or [])}")
+            print(f"{collection['id']}\t{', '.join(collection.get('keywords') or [])}\t{collection.get('display_name', '')}")
     finally:
         manager.close()
 
